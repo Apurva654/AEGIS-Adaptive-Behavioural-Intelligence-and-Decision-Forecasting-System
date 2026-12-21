@@ -1,0 +1,64 @@
+{
+  "caveats": [
+    "Scores describe behaviour for triage and do not establish guilt; a human analyst decides.",
+    "Labels were used only to create evaluation targets and were not used as model or token features.",
+    "Unavailable model columns or missing actual forecast targets are reported as unavailable rather than assigned fabricated metrics.",
+    "The test period contains fewer than five labelled insiders; results are case-study only and should not be generalized.",
+    "No test-period user-days were available, so ranking metrics and alert curves are unavailable.",
+    "Forecast calibration requires actual target tokens in the forecast or event artifacts."
+  ],
+  "dataset": "mock",
+  "forecast_calibration": {
+    "reason": "No test forecasts with actual target tokens were provided",
+    "status": "unavailable"
+  },
+  "sequence_models": {},
+  "stealth_sweep": {
+    "groups": [
+      {
+        "combined_risk": {
+          "reason": "Score column risk has no numeric test values",
+          "status": "unavailable"
+        },
+        "insiders": 3,
+        "stealth": "True"
+      }
+    ],
+    "status": "computed"
+  },
+  "strategies": {
+    "combined_risk": {
+      "reason": "Score column risk has no numeric test values",
+      "status": "unavailable"
+    },
+    "frequency_baseline": {
+      "reason": "No score column found among ['frequency', 'frequency_score']",
+      "status": "unavailable"
+    },
+    "gru": {
+      "reason": "No score column found among ['gru', 'gru_score']",
+      "status": "unavailable"
+    },
+    "isolation_forest": {
+      "reason": "Score column if_score has no numeric test values",
+      "status": "unavailable"
+    },
+    "markov": {
+      "reason": "No score column found among ['markov', 'markov_score']",
+      "status": "unavailable"
+    },
+    "sequence_score": {
+      "reason": "Score column seq_score has no numeric test values",
+      "status": "unavailable"
+    }
+  },
+  "test_period": {
+    "end": null,
+    "start": null
+  },
+  "test_period_insiders": {
+    "case_study_only": true,
+    "count": 0,
+    "entity_ids": []
+  }
+}

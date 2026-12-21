@@ -1,0 +1,34 @@
+seed: 17
+paths:
+  raw: data/raw
+  processed: data/processed
+  artifacts: artifacts
+cert:
+  raw_root: data/raw/cert_r4.2
+  answers_root: data/raw/cert_answers
+  chunk_size: 100000
+simulation:
+  users: 30
+  days: 30
+  attacks: true
+  start_date: '2025-01-01'
+  include_suspicious_account: false
+window_size: 20
+split_dates:
+  train_end: '2025-01-01T12:00:00Z'
+  validation_end: '2025-01-01T18:00:00Z'
+label_exclusion_margin_hours: 24
+tokenizer:
+  max_vocab: 256
+user_subset_size: 30
+risk_weights:
+  seq: 0.6
+  if: 0.4
+model:
+  sequence:
+    smoothing: 0.1
+    embedding_dim: 32
+  isolation_forest:
+    n_estimators: 50
+    contamination: 0.05
+

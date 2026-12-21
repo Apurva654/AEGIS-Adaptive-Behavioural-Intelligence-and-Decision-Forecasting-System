@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegis-prototype"
+version = "0.1.0"
+description = "Offline early-warning triage foundation"
+requires-python = ">=3.11"
+dependencies = [
+  "pandas",
+  "numpy",
+  "pyarrow",
+  "scikit-learn",
+  "torch",
+  "streamlit",
+  "plotly",
+  "pyyaml",
+  "pytest",
+]
+
+[tool.setuptools.packages.find]
+include = ["aegis*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
