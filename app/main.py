@@ -1,14 +1,10 @@
-"""Minimal offline placeholder for the future analyst UI."""
+"""AEGIS multi-page analyst console entry point."""
 
-from pathlib import Path
+from app.ui import artifact_status, empty_page, setup_page
 
-import streamlit as st
-
-
-st.set_page_config(page_title="AEGIS", layout="wide")
-st.title("AEGIS")
-st.caption("Early-warning triage for human analyst review")
-st.info("Data source: MOCK")
-st.write("Scores describe behaviour, not guilt. A human analyst decides.")
-st.write(f"Artifacts directory: {Path('artifacts').resolve()}")
-
+dataset, start_date, end_date = setup_page("Overview")
+if dataset is None:
+    empty_page("No contract artifacts are available yet. The console is ready for the MOCK artifact set.")
+else:
+    empty_page(f"Selected source: {dataset}. Choose a workspace from the navigation to explore the analyst views.")
+    artifact_status(dataset)
