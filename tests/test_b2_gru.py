@@ -128,7 +128,9 @@ def test_real_b2_artifacts_replay_metrics_and_preserve_corrected_b1() -> None:
     from pathlib import Path
 
     output = Path("artifacts/results/b2_gru")
-    corrected = Path("artifacts/results/b1_cert_corrected")
+    # B2 was trained against the pre-manifest-refresh corrected B1 snapshot.
+    # Keep its artifact audit pinned to that preserved, byte-identical data version.
+    corrected = Path("artifacts/results/b1_cert_corrected_pre_hash_refresh")
     result = json.loads((output / "results.json").read_text(encoding="utf-8"))
     config = json.loads((output / "config.json").read_text(encoding="utf-8"))
     assert result["dataset"] == "CERT r4.2"
