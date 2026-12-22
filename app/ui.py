@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import streamlit as st
 
@@ -94,7 +94,32 @@ def artifact_status(dataset: str | None, artifact_dir: str = "artifacts") -> Non
             if name == "results":
                 from app.data import load_results
                 data = load_results(artifact_dir, dataset)
-            detail = f"{len(data):,} rows" if hasattr(data, "__len__") else "summary ready"
+            detail = f"{len(data):,} rows" if hasattr(data, "columns") else "summary ready"
             cols[index % 4].success(f"**{name}**\n\n{detail}")
         except ArtifactError as exc:
             cols[index % 4].warning(f"**{name}**\n\n{exc}")
+
+
+def selected_day_frame(frame, start: date | None, end: date | None, column: str = "day"):
+    """Filter daily or timestamped rows to the shared sidebar date window."""
+    import pandas as pd
+
+    result = frame.copy()
+    result[column] = pd.to_datetime(result[column], utc=True, errors="coerce")
+    if start is not None:
+        result = result[result[column] >= pd.Timestamp(start, tz="UTC")]
+    if end is not None:
+        result = result[result[column] < pd.Timestamp(end + timedelta(days=1), tz="UTC")]
+    return result
+
+
+def risk_badges(values):
+    """Return relative LOW/MEDIUM/HIGH categories based on the displayed cohort."""
+    import pandas as pd
+
+    scores = pd.to_numeric(values, errors="coerce")
+    if scores.empty:
+        return pd.Series(index=values.index, dtype="string")
+    low_cut = scores.quantile(1 / 3)
+    high_cut = scores.quantile(2 / 3)
+    return scores.map(lambda value: "HIGH" if value >= high_cut else "MEDIUM" if value >= low_cut else "LOW")
