@@ -12,6 +12,7 @@ dependencies = [
   "numpy",
   "pyarrow",
   "scikit-learn",
+  "joblib",
   "torch",
   "streamlit",
   "plotly",

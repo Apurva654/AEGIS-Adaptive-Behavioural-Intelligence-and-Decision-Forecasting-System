@@ -29,6 +29,7 @@ model:
     smoothing: 0.1
     embedding_dim: 32
   isolation_forest:
-    n_estimators: 50
-    contamination: 0.05
+    n_estimators: 100
+    contamination: auto
+    seed: 17
 
