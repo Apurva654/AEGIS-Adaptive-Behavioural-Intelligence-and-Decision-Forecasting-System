@@ -20,12 +20,44 @@ if scores.empty:
     st.stop()
 
 scores["risk"] = pd.to_numeric(scores["risk"], errors="coerce")
+scores["if_score"] = pd.to_numeric(scores["if_score"], errors="coerce")
 scores["risk_badge"] = risk_badges(scores["risk"])
-scores = scores.sort_values(["day", "rank", "risk"], ascending=[False, True, False])
+
+ranking_mode = st.radio(
+    "Ranking basis",
+    ("Combined risk", "Isolation Forest anomaly"),
+    horizontal=True,
+    help="Isolation Forest ordering uses the contract's if_score, which is produced upstream and stored in scores_day.parquet.",
+)
+if ranking_mode == "Isolation Forest anomaly":
+    score_column = "if_score"
+    score_label = "Isolation Forest score"
+    scores = scores.dropna(subset=[score_column])
+    if scores.empty:
+        st.info("No numeric Isolation Forest scores are available in this date window.")
+        st.stop()
+    scores = scores.sort_values(["day", score_column, "entity_id"], ascending=[False, False, True])
+    scores["display_rank"] = scores.groupby("day", sort=False)[score_column].rank(method="first", ascending=False).astype("int64")
+    if str(dataset).casefold() == "cert r4.2":
+        st.caption("CERT r4.2 anomaly ranking · higher Isolation Forest scores appear first. Scores are loaded from the contract artifact; the page does not refit a model.")
+    else:
+        st.caption(f"Isolation Forest score view for {dataset} · higher scores appear first.")
+else:
+    score_column = "risk"
+    score_label = "Combined risk score"
+    scores = scores.dropna(subset=[score_column])
+    if scores.empty:
+        st.info("No numeric combined risk scores are available in this date window.")
+        st.stop()
+    scores = scores.sort_values(["day", "rank", "risk"], ascending=[False, True, False])
+    scores["display_rank"] = scores["rank"].astype("int64")
+
 scores["timeline"] = "Open timeline"
-display = scores[["day", "rank", "entity_id", "risk_badge", "risk", "top_reason", "timeline"]]
+display = scores[["day", "display_rank", "entity_id", "risk_badge", score_column, "top_reason", "timeline"]].rename(
+    columns={"display_rank": "rank", score_column: "ranking_score"}
+)
 st.markdown("#### Daily scores")
-st.caption("Sort by clicking a column header. Risk badges show relative thirds within the displayed date window.")
+st.caption(f"Sort by clicking a column header. Risk badges show relative thirds within the displayed date window; ranking is ordered by {score_label.lower()}.")
 selection = st.dataframe(
     display,
     hide_index=True,
@@ -37,7 +69,7 @@ selection = st.dataframe(
         "rank": st.column_config.NumberColumn("Rank", format="%d"),
         "entity_id": st.column_config.TextColumn("User"),
         "risk_badge": st.column_config.TextColumn("Risk badge"),
-        "risk": st.column_config.ProgressColumn("Risk score", min_value=0.0, max_value=1.0, format="%.3f"),
+        "ranking_score": st.column_config.NumberColumn(score_label, format="%.3f"),
         "top_reason": st.column_config.TextColumn("Top reason"),
         "timeline": st.column_config.TextColumn("Timeline"),
     },
