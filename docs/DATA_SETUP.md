@@ -1,66 +1,62 @@
 # CERT r4.2 data setup
 
-## Source
+## Source and verified Hub paths
 
-The selected source is the gated Hugging Face dataset `nguynn/cert-insider-threat-datasets`, repository type `dataset`. Access was authenticated with `huggingface_hub`; no token is stored in this repository.
+Source: gated Hugging Face dataset `nguynn/cert-insider-threat-datasets`
+([repository](https://huggingface.co/datasets/nguynn/cert-insider-threat-datasets)).
+The authenticated account `adititodekar` was able to selectively download these
+exact source paths:
 
-Repository: <https://huggingface.co/datasets/nguynn/cert-insider-threat-datasets>
+| Source path | Local path | Size | Rows |
+| --- | --- | ---: | ---: |
+| `cmu_kilthub/r4.2/logon.csv` | `data/raw/cert_r4.2/logon.csv` | 58,514,706 bytes | 854,859 |
+| `cmu_kilthub/r4.2/device.csv` | `data/raw/cert_r4.2/device.csv` | 28,982,749 bytes | 405,380 |
+| `cmu_kilthub/r4.2/file.csv` | `data/raw/cert_r4.2/file.csv` | 193,055,265 bytes | 445,581 |
+| `cmu_kilthub/answers/answers.tar.bz2` (selective extraction) | `data/raw/cert_answers/answers/` | 2,595,791 bytes extracted | 70 index rows; 70 detail files |
 
-The CMU source record is <https://kilthub.cmu.edu/articles/dataset/Insider_Threat_Test_Dataset/12841247>.
+The event CSVs use the expected schemas and `MM/DD/YYYY HH:MM:SS` timestamps.
+Chunked verification found no invalid dates. Ranges were 2010-01-02 through
+2011-05-17 for logon, 2010-01-02 through 2011-05-16 for device, and 2010-01-02
+through 2011-05-16 for file events. Combined stored raw event and answer data
+uses 283,148,511 bytes. HTTP, email, psychometric, and other releases were not
+downloaded.
 
-## Selective download
+## Answer release mapping
 
-The download used `huggingface_hub.snapshot_download()` with an allow-list. The verified remote paths were:
+The Hub has one answer archive at `cmu_kilthub/answers/answers.tar.bz2`; its
+filename alone does not identify a release. The archive's `answers/insiders.csv`
+is the release mapping index. Filtering its `dataset` column to `4.2` yields 70
+rows (30 scenario 1, 30 scenario 2, and 10 scenario 3). Every `details` value
+resolves to a file under `answers/r4.2-{scenario}/`. Exactly those 70 detail
+files and the filtered index were extracted to
+`data/raw/cert_answers/answers/insiders.csv` and the corresponding
+`r4.2-1/`, `r4.2-2/`, and `r4.2-3/` directories. The filtered index retains the
+original columns `dataset,scenario,details,user,start,end`; all 70 rows have
+`dataset=4.2`. The detail files contain variable-length mixed event rows and are
+not regular rectangular CSV tables.
 
-| Remote path | Local path | Status | Reported size |
-| --- | --- | --- | ---: |
-| `cmu_kilthub/r4.2/logon.csv` | `data/raw/cert_r4.2/cmu_kilthub/r4.2/logon.csv` | unavailable: transfer stalled | 58,514,706 bytes |
-| `cmu_kilthub/r4.2/device.csv` | `data/raw/cert_r4.2/cmu_kilthub/r4.2/device.csv` | downloaded and verified | 28,982,749 bytes |
-| `cmu_kilthub/r4.2/file.csv` | `data/raw/cert_r4.2/cmu_kilthub/r4.2/file.csv` | unavailable: transfer stalled | 193,055,265 bytes |
-| `cmu_kilthub/answers/answers.tar.bz2` | `data/raw/cert_r4.2/cmu_kilthub/answers/answers.tar.bz2` | downloaded and extracted | 1,254,678 bytes |
+## Reproducing the selective download
 
-The two large CSV downloads were attempted with both `snapshot_download()` and the direct `huggingface_hub` file API. Both stalled before delivering bytes in this environment. No other CERT release or unrelated dataset was substituted.
-
-## Answer annotations
-
-The archive was extracted to `data/raw/cert_answers/`. Only the extracted `r4.2-1`, `r4.2-2`, and `r4.2-3` directories were retained, along with shared answer metadata. The r4.2 answer index is `data/raw/cert_answers/answers/insiders.csv`, filtered by `dataset=4.2`.
-
-Chunked verification found 70 r4.2 insider rows/users across scenarios `1`, `2`, and `3`. The per-insider answer event files contain 7,253 records total: 315 for `r4.2-1`, 6,735 for `r4.2-2`, and 203 for `r4.2-3`.
-
-## Verification results
-
-`device.csv` was read with a chunked standard-library CSV reader:
-
-- columns: `id,date,user,pc,activity`
-- records: 405,380
-- distinct users: 265
-- distinct hosts: 971
-- invalid `MM/DD/YYYY HH:MM:SS` dates: 0
-- local disk used by the downloaded/extracted files: 32,847,587 bytes
-
-`logon.csv` and `file.csv` could not be verified because their transfers did not complete. Their expected schemas remain:
-
-- `logon.csv`: `id,date,user,pc,activity`
-- `file.csv`: `id,date,user,pc,filename,content`
-
-## Reproducing the download
-
-Install the Hub client and authenticate on the same machine:
+Access requires both authorization on the Hub dataset page and local
+authentication. Never store the token in this repository. After access is
+granted, authenticate with:
 
 ```powershell
-py -m pip install --user -U huggingface_hub
-py -c "from huggingface_hub import login; login()"
+hf auth login
 ```
 
-Then use a selective download; do not download the full repository:
+From the repository root, use `huggingface_hub.snapshot_download` with only the
+four allowed paths below. Stage first, verify destinations do not exist, then
+copy the event CSVs to the adapter's expected direct paths. Do not overwrite
+existing local data.
 
 ```python
 from huggingface_hub import snapshot_download
 
 snapshot_download(
-    "nguynn/cert-insider-threat-datasets",
+    repo_id="nguynn/cert-insider-threat-datasets",
     repo_type="dataset",
-    local_dir="data/raw/cert_r4.2",
+    local_dir="data/raw/.cert-r4.2-hf-stage",
     allow_patterns=[
         "cmu_kilthub/r4.2/logon.csv",
         "cmu_kilthub/r4.2/device.csv",
@@ -70,11 +66,18 @@ snapshot_download(
 )
 ```
 
-## Limitations
+For answers, inspect the archive's `answers/insiders.csv`, select only rows where
+`dataset == "4.2"`, and extract only the `details` files referenced by those
+rows from the matching `answers/r4.2-{scenario}/` directory. Write the filtered
+index as `data/raw/cert_answers/answers/insiders.csv`. Do not extract other
+release directories. Remove the temporary staging directory after verification.
 
-- The working tree currently has only `device.csv`; the complete event pipeline cannot run until `logon.csv` and `file.csv` are downloaded.
-- HTTP and email were intentionally not downloaded in this task.
-- HTTP visits must not be interpreted as confirmed uploads or downloads.
-- CERT file rows represent copies to removable media.
-- Labels remain under `data/raw/cert_answers/` and are not model features.
+## Event types and limitations
 
+Only logon, device, and file events are present. The results do not cover HTTP,
+email, or psychometric behavior. CERT file rows are normalized by the adapter as
+`copy_removable`. HTTP visits, if obtained separately, must not be described as
+confirmed uploads or downloads.
+
+Raw files are under `data/raw/`, separate from `data/processed/`. The repository
+ignores raw data; do not commit these dataset files to GitHub.

@@ -11,3 +11,14 @@ data/raw/*
 artifacts/models/*
 !artifacts/models/.gitkeep
 
+# Additional virtual environments
+.venv-hf/
+venv/
+
+# Generated experiment results
+artifacts/results/
+
+# Python environment variables and secrets
+.env
+.env.*
+!.env.example
