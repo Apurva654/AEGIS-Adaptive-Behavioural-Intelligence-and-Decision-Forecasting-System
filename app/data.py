@@ -29,7 +29,16 @@ def artifact_path(name: str, artifact_dir: str | Path = "artifacts") -> Path:
     if name not in (*ARTIFACT_COLUMNS, "results"):
         raise ArtifactError(f"Unknown AEGIS artifact: {name}")
     suffix = ".json" if name == "results" else ".parquet"
-    return Path(artifact_dir) / f"{name}{suffix}"
+    return _artifact_root(artifact_dir) / f"{name}{suffix}"
+
+
+def _artifact_root(artifact_dir: str | Path, dataset: str | None = None) -> Path:
+    root = Path(artifact_dir)
+    if str(root) == "artifacts" and dataset and dataset.casefold() == "cert r4.2":
+        integrated = root / "results" / "integration_i1"
+        if (integrated / "results.json").is_file():
+            return integrated
+    return root
 
 
 @st.cache_data(show_spinner=False)
@@ -37,7 +46,7 @@ def load_table(name: str, artifact_dir: str = "artifacts", dataset: str | None =
     """Load and validate one contract Parquet artifact."""
     if name not in ARTIFACT_COLUMNS:
         raise ArtifactError(f"Unknown table artifact: {name}")
-    path = artifact_path(name, artifact_dir)
+    path = _artifact_root(artifact_dir, dataset) / f"{name}.parquet"
     if not path.is_file():
         raise ArtifactError(f"Missing {name} artifact at {path}. Generate or place a contract-compliant artifact there.")
     try:
@@ -60,7 +69,7 @@ def load_table(name: str, artifact_dir: str = "artifacts", dataset: str | None =
 @st.cache_data(show_spinner=False)
 def load_results(artifact_dir: str = "artifacts", dataset: str | None = None) -> dict[str, Any]:
     """Load the contract JSON summary, validating its dataset marker."""
-    path = artifact_path("results", artifact_dir)
+    path = _artifact_root(artifact_dir, dataset) / "results.json"
     if not path.is_file():
         raise ArtifactError(f"Missing results artifact at {path}. Generate or place a contract-compliant artifact there.")
     try:
@@ -97,4 +106,12 @@ def available_datasets(artifact_dir: str = "artifacts") -> tuple[str, ...]:
                 markers.add(str(value["dataset"]))
         except (OSError, json.JSONDecodeError):
             pass
-    return tuple(sorted(markers, key=str.casefold))
+    integrated = Path(artifact_dir) / "results" / "integration_i1" / "results.json"
+    if integrated.is_file():
+        try:
+            value = json.loads(integrated.read_text(encoding="utf-8"))
+            if value.get("dataset"):
+                markers.add(str(value["dataset"]))
+        except (OSError, json.JSONDecodeError):
+            pass
+    return tuple(sorted(markers, key=lambda value: (value.casefold() != "cert r4.2", value.casefold())))

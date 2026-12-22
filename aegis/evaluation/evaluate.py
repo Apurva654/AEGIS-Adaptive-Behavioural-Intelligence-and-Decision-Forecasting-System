@@ -64,9 +64,10 @@ def evaluate_frames(
     test_day = _add_targets(test_day, label_frame)
     dataset = _dataset_from_frame(scores_day, "unknown")
     test_period = _test_period(test_day, config)
-    insiders = _test_insiders(label_frame, test_period)
+    evaluation_labels = _labels_overlapping(label_frame, test_period)
+    insiders = _test_insiders(evaluation_labels, test_period)
     strategy_results = {
-        name: _strategy_result(test_day, label_frame, test_period, aliases)
+        name: _strategy_result(test_day, evaluation_labels, test_period, aliases)
         for name, aliases in STRATEGIES.items()
     }
     forecasts_result = _forecast_evaluation(forecasts, scores_event, config)
@@ -82,7 +83,7 @@ def evaluate_frames(
         "sequence_models": forecasts_result["sequence_models"],
         "forecast_calibration": forecasts_result["calibration"],
         "strategies": strategy_results,
-        "stealth_sweep": _stealth_sweep(test_day, label_frame, test_period, STRATEGIES),
+        "stealth_sweep": _stealth_sweep(test_day, evaluation_labels, test_period, STRATEGIES),
         "caveats": caveats,
     }
     return result
@@ -206,13 +207,15 @@ def _pr_auc(scored: pd.DataFrame) -> float:
 
 
 def _delays(scored: pd.DataFrame, labels: pd.DataFrame) -> list[dict[str, Any]]:
-    first_alert = scored.sort_values(["day", "score"], ascending=[True, False], kind="mergesort").groupby("day").first()
-    alerts = set(first_alert["entity_id"].astype(str))
+    first_alerts = scored.sort_values(["day", "score"], ascending=[True, False], kind="mergesort").groupby("day", as_index=False).first()
     rows = []
     for label in labels.to_dict("records"):
         entity = str(label["entity_id"])
-        entity_alerts = scored[(scored["entity_id"].astype(str) == entity) & scored["positive"]]
-        if entity not in alerts or entity_alerts.empty:
+        entity_alerts = first_alerts[
+            first_alerts["entity_id"].astype(str).eq(entity)
+            & first_alerts["day"].between(pd.Timestamp(label["start"]).normalize(), pd.Timestamp(label["end"]).normalize())
+        ]
+        if entity_alerts.empty:
             delay = None
         else:
             delay = float((entity_alerts["day"].min() - pd.Timestamp(label["start"]).normalize()).days)
@@ -314,6 +317,15 @@ def _test_insiders(labels: pd.DataFrame, period: dict[str, str | None]) -> list[
     start, end = pd.Timestamp(period["start"]), pd.Timestamp(period["end"])
     selected = labels[labels["start"].le(end + pd.Timedelta(days=1)) & labels["end"].ge(start)]
     return sorted(selected["entity_id"].astype(str).unique())
+
+
+def _labels_overlapping(labels: pd.DataFrame, period: dict[str, str | None]) -> pd.DataFrame:
+    """Limit alert-budget denominators to labelled entities overlapping test dates."""
+    if not period.get("start") or not period.get("end") or labels.empty:
+        return labels.iloc[0:0].copy()
+    start = pd.Timestamp(period["start"])
+    end = pd.Timestamp(period["end"]) + pd.Timedelta(days=1) - pd.Timedelta(nanoseconds=1)
+    return labels[labels["start"].le(end) & labels["end"].ge(start)].copy()
 
 
 def _boundaries(config: dict[str, Any]) -> tuple[pd.Timestamp, pd.Timestamp]:

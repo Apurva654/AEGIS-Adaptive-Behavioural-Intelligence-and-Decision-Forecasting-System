@@ -5,6 +5,9 @@ from __future__ import annotations
 import plotly.graph_objects as go
 import streamlit as st
 
+from pathlib import Path
+import json
+
 from app.data import ArtifactError, load_results
 from app.ui import setup_page
 
@@ -24,7 +27,20 @@ st.subheader("AEGIS pipeline")
 st.graphviz_chart("""digraph { rankdir=LR; raw [label=\"Raw events\"]; split [label=\"Time split\"]; token [label=\"Training-only tokens\"]; model [label=\"Fixed models\"]; score [label=\"Behaviour scores\"]; evidence [label=\"Evidence + human review\"]; raw -> split -> token -> model -> score -> evidence; }""")
 st.caption("Labels are evaluation-only. Scores describe observed behaviour and do not establish guilt.")
 
-st.subheader("Evaluation from results.json")
+st.subheader("Data and model provenance")
+if str(dataset).casefold() == "cert r4.2":
+    st.success("CERT r4.2 integrated model outputs · logon, device, and file sources · held-out validation and test scoring")
+    st.caption("The B1 corrected tokenizer, B2 GRU forecasts, and B3-plus-graph B4 anomaly model are combined. HTTP and email sources are not present in this run.")
+    evaluation_path = Path("artifacts/results/integration_i2/evaluation_report.json")
+    try:
+        results = json.loads(evaluation_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        results = {}
+        st.info("I2 held-out evaluation is unavailable. Run `python -m aegis.evaluation.run_integration`.")
+else:
+    st.info(f"{dataset} is demo or simulated data; it is separate from CERT r4.2 model results.")
+
+st.subheader("Held-out evaluation")
 strategies = results.get("strategies", {})
 curve_rows = []
 for strategy, value in strategies.items():
@@ -54,8 +70,12 @@ else:
 
 st.subheader("Limitations")
 for limitation in (
-    "The available CERT and simulator data are synthetic and should not be treated as production telemetry.",
-    "Dense insider scenarios can make detection easier than real-world sparse attacks.",
+    "Risk scores prioritize unusual behaviour; they are not calibrated probabilities of wrongdoing.",
+    "The CERT r4.2 integration uses logon, device, and file logs only; HTTP and email data are unavailable.",
+    "CERT answer labels are incomplete observable annotations and are used only for evaluation.",
+    "Duplicate event timestamps cannot be disambiguated in the canonical forecast schema, so integrated forecast accuracy and calibration are unavailable.",
+    "B4 graph features have mixed measured results against B3; no consistent improvement is claimed.",
+    "Demo and simulated data do not represent CERT r4.2 results.",
     "A small number of test-period insiders makes evaluation case-study only.",
     "False positives are expected; analysts must review evidence and context.",
     "Cold-start users and unseen behaviour have limited training history.",

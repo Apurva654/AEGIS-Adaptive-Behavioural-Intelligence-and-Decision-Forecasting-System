@@ -8,7 +8,6 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from aegis.core.config import load_config
 from app.data import ArtifactError, load_results, load_table
 from app.replay import advance_index, prepare_replay, update_buffer, user_risk
 from app.ui import setup_page
@@ -23,9 +22,7 @@ try:
     events = load_table("events", dataset=dataset)
     scores = load_table("scores_day", dataset=dataset)
     results = load_results(dataset=dataset)
-    validation_end = pd.Timestamp(
-        load_config("configs/default.yaml").raw["split_dates"]["validation_end"], utc=True
-    )
+    validation_end = pd.to_datetime(results.get("split_boundaries", {}).get("validation_end_inclusive", "1900-01-02"), utc=True)
 except (ArtifactError, KeyError, TypeError, ValueError) as exc:
     st.error(str(exc))
     st.stop()
@@ -53,7 +50,7 @@ if st.session_state.get("replay_state_key") != state_key:
     )
 
 st.markdown("#### Fixed-model replay")
-st.caption("Events are replayed in test-period time order. The stored model is fixed; replay never updates or retrains it.")
+st.caption("CERT r4.2 replays stored held-out integrated scores. This is a chronological review of fixed outputs, not online inference or retraining.")
 control1, control2, control3, control4 = st.columns(4)
 with control1:
     if st.button("Play" if not st.session_state.replay_playing else "Pause", use_container_width=True):

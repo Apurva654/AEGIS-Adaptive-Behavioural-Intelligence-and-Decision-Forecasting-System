@@ -14,3 +14,5 @@ The mock generator creates deterministic artifacts under `artifacts/` using `con
 
 For synthetic CERT-shaped CSVs, use `make simulate` or see [docs/SIMULATION.md](docs/SIMULATION.md). Simulation outputs are tagged `simulated` and are never CERT results.
 
+For the trained CERT r4.2 integration and held-out evaluation commands, see [docs/INTEGRATION.md](docs/INTEGRATION.md). These outputs are kept separately from the demo artifacts under `artifacts/`.
+

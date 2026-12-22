@@ -36,8 +36,10 @@ def setup_page(title: str, artifact_dir: str = "artifacts") -> tuple[str | None,
     st.sidebar.markdown('<div class="brand">AEGIS <span>●</span></div>', unsafe_allow_html=True)
     st.sidebar.caption("ADAPTIVE BEHAVIOURAL INTELLIGENCE")
     if datasets:
-        selected = st.sidebar.selectbox("Data source", datasets, index=0, key="aegis_data_source")
-        st.sidebar.markdown(f'<div class="dataset-badge">● &nbsp;{selected}</div>', unsafe_allow_html=True)
+        selected = st.sidebar.selectbox("Data source", datasets, index=0, key="aegis_data_source",
+                                        format_func=lambda value: f"{value} · integrated CERT" if value == "CERT r4.2" else f"{value} · demo" if value.casefold() in {"mock", "simulated"} else value)
+        badge = f"{selected} · integrated CERT" if selected == "CERT r4.2" else f"{selected} · demo data" if selected.casefold() in {"mock", "simulated"} else selected
+        st.sidebar.markdown(f'<div class="dataset-badge">● &nbsp;{badge}</div>', unsafe_allow_html=True)
     else:
         selected = None
         st.sidebar.markdown('<div class="dataset-badge dataset-missing">● &nbsp;No artifacts detected</div>', unsafe_allow_html=True)

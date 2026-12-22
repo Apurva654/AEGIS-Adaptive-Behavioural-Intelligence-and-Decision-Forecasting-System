@@ -209,7 +209,7 @@ def _actual_probability(bundle: Mapping[str, Any], entity_id: str, moment_ts: pd
     if {"entity_id", "ts", "token_str"}.issubset(tokens.columns):
         tokens["ts"] = pd.to_datetime(tokens["ts"], utc=True, errors="coerce")
         match = tokens[tokens["entity_id"].astype(str).eq(entity_id) & tokens["ts"].eq(moment_ts)]
-        if not match.empty:
+        if len(match) == 1:
             actual_token = str(match.iloc[0]["token_str"])
     event_scores = _frame(bundle.get("scores_event"))
     probability = None
@@ -217,7 +217,9 @@ def _actual_probability(bundle: Mapping[str, Any], entity_id: str, moment_ts: pd
     if {"entity_id", "ts", "p_actual"}.issubset(event_scores.columns):
         event_scores["ts"] = pd.to_datetime(event_scores["ts"], utc=True, errors="coerce")
         match = event_scores[event_scores["entity_id"].astype(str).eq(entity_id) & event_scores["ts"].eq(moment_ts)]
-        if not match.empty and pd.notna(match.iloc[0]["p_actual"]):
+        if len(match) > 1:
+            return {"status": "unavailable", "reason": "Multiple scored events share this entity and timestamp; the canonical schema has no event ID to select one actual token."}
+        if len(match) == 1 and pd.notna(match.iloc[0]["p_actual"]):
             probability = float(match.iloc[0]["p_actual"])
             probability_source = f"scores_event.parquet p_actual at entity_id={entity_id}, ts={moment_ts.isoformat()}"
     if probability is None and actual_token is not None:
